@@ -70,7 +70,7 @@ select:disabled { opacity: .4; }
 .toggle button.active { background: #3b82f6; color: #fff; }
 
 /* Cards de metricas */
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px;}
 .card { background: #141414; border: 1px solid #262626; border-radius: 12px; padding: 18px; }
 .card .k { font-size: 12px; color: #737373; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px; }
 .card .v { font-size: 22px; font-weight: 600; color: #fff; }
@@ -98,20 +98,72 @@ select:disabled { opacity: .4; }
 .ai-fab-icon { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ai-fab:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 10px 26px rgba(59,130,246,.55); }
 
-.ai-panel {
-  position: fixed; bottom: 100px; right: 28px; z-index: 50;
-  width: 360px; max-width: calc(100vw - 56px);
-  background: #141414; border: 1px solid #2e2e2e; border-radius: 14px;
-  box-shadow: 0 16px 40px rgba(0,0,0,.6);
-  display: none; flex-direction: column; overflow: hidden;
+/* Bloco de feedback da IA (abaixo das metricas) */
+.ai-feedback { display: none; margin-top: 24px; }
+.ai-feedback.show { display: block; }
+.ai-feedback-head {
+  font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
+  color: #8b8b8b; margin-bottom: 12px;
 }
-.ai-panel.show { display: flex; }
-.ai-panel-head {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 14px 16px; border-bottom: 1px solid #262626; background: #181818;
+.ai-feedback-msg {
+  background: #141414; border: 1px solid #262626; border-radius: 12px;
+  padding: 16px; font-size: 14px; line-height: 1.55; color: #d4d4d4;
 }
-.ai-panel-head span { font-size: 14px; font-weight: 600; color: #fff; }
-.ai-panel-head button { background: none; border: none; color: #888; font-size: 20px; cursor: pointer; line-height: 1; }
-.ai-panel-head button:hover { color: #fff; }
-.ai-panel-body { padding: 16px; font-size: 14px; line-height: 1.55; color: #d4d4d4; max-height: 50vh; overflow-y: auto; white-space: pre-wrap; }
-.ai-panel-body.loading { color: #777; font-style: italic; }
+.ai-feedback-msg.loading { color: #777; font-style: italic; }
+.fb-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; align-items: start; }
+
+/* Cards de feedback (Atencao / Recomendacao) */
+.fb-card {
+  border: 1px solid; border-radius: 12px; padding: 14px 16px;
+  white-space: normal; transition: border-color .15s, background .15s, box-shadow .15s, transform .15s;
+}
+.fb-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.fb-tag {
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+  padding: 3px 9px; border-radius: 999px;
+}
+.fb-card-text { font-size: 14px; line-height: 1.55; color: #e5e5e5; }
+
+/* Atencao - ambar, interativo (clicavel) */
+.fb-card.awareness {
+  background: #241d0b; border-color: #5c4a12; cursor: pointer;
+}
+.fb-card.awareness .fb-tag { background: #5c4a12; color: #f7df8b; }
+.fb-card.awareness .fb-hint { font-size: 11px; color: #b89a3e; opacity: .85; }
+.fb-card.awareness:hover {
+  background: #2e2410; border-color: #8a6f1c;
+  box-shadow: 0 4px 16px rgba(180,140,30,.25); transform: translateY(-1px);
+}
+.fb-card.awareness.open { border-color: #c9a227; background: #322710; }
+.fb-card.awareness.open .fb-hint { color: #f0cf5a; }
+
+/* justificativa: escondida ate clicar no card de atencao */
+.fb-justify {
+  max-height: 0; opacity: 0; overflow: hidden;
+  transition: max-height .25s ease, opacity .2s ease, margin-top .25s ease;
+  border-top: 1px dashed transparent; margin-top: 0;
+}
+.fb-card.awareness.open .fb-justify {
+  max-height: 260px; opacity: 1; margin-top: 12px; padding-top: 12px;
+  border-top-color: #5c4a12;
+}
+.fb-justify-label {
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+  color: #c9a227; margin-bottom: 6px;
+}
+.fb-justify-text { font-size: 13px; line-height: 1.5; color: #d9cda0; }
+
+/* Recomendacao - verde */
+.fb-card.recommendation { background: #0e2018; border-color: #1f4d39; }
+.fb-card.recommendation .fb-tag { background: #1f4d39; color: #7fe0b0; }
+.fb-card.recommendation:hover {
+  border-color: #2e6f52; box-shadow: 0 4px 16px rgba(40,150,100,.18);
+}
+
+/* Tudo certo - verde vivo, sem ponto de atencao */
+.fb-card.all-ok { background: #102a1c; border-color: #2e7d52; }
+.fb-card.all-ok .fb-tag { background: #2e7d52; color: #d6ffe8; }
+.fb-card.all-ok .fb-card-text { color: #b7e8cd; }
+.fb-card.all-ok:hover {
+  border-color: #46a36e; box-shadow: 0 4px 16px rgba(50,180,110,.22);
+}

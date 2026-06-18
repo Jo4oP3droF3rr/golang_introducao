@@ -8,11 +8,13 @@ const LABELS = {
   ctr: "CTR (%)",
   inline_link_clicks: "Cliques no link",
   cost_per_inline_link_click: "Custo / clique (R$)",
+  daily_budget: "Orcamento diario (R$)",
 };
-const ORDER = ["spend","impressions","reach","frequency","cpm","ctr","inline_link_clicks","cost_per_inline_link_click"];
+const ORDER = ["spend","impressions","reach","frequency","cpm","ctr","inline_link_clicks","cost_per_inline_link_click","daily_budget"];
 
 let state = { account: null, scope: "account", campaigns: [], accountMetrics: {}, mock: false };
 let chart = null;
+let feedbackCache = {};  // feedback da IA ja gerado, por selecao (evita rechamar o Gemini)
 
 // popula o seletor de metrica do grafico
 document.getElementById("metricSelect").innerHTML =
@@ -127,11 +129,26 @@ async function loadAccountInsights() {
   renderCards(json.data);
 }
 
-function showSelectedCampaign() {
+async function showSelectedCampaign() {
   const i = document.getElementById("campaignSelect").value;
   const c = state.campaigns[i];
   if (!c) { renderCards(null); return; }
-  const { campaign_name, status, ...metrics } = c;
+  const { campaign_name, status, objective, campaign_id, ...metrics } = c;
+
+  // placeholder enquanto busca o orcamento, pra reservar o card
+  metrics.daily_budget = "...";
+  renderCards(metrics);
+
+  // orcamento real da campanha (1 request); '-' quando nao houver
+  let daily = null;
+  if (campaign_id) {
+    try {
+      const res = await fetch("/api/budget?campaign=" + encodeURIComponent(campaign_id));
+      const json = await res.json();
+      daily = json.data && json.data.daily;
+    } catch (e) { /* mantem null -> mostra traco */ }
+  }
+  metrics.daily_budget = daily ? Number(daily).toFixed(2) : "-";
   renderCards(metrics);
 }
 
@@ -140,6 +157,7 @@ async function onAccountChange() {
   await loadCampaigns();
   if (state.scope === "account") await loadAccountInsights();
   else showSelectedCampaign();
+  refreshFeedbackForSelection();
 }
 
 document.getElementById("accountSelect").addEventListener("change", e => {
@@ -147,7 +165,10 @@ document.getElementById("accountSelect").addEventListener("change", e => {
   onAccountChange();
 });
 
-document.getElementById("campaignSelect").addEventListener("change", showSelectedCampaign);
+document.getElementById("campaignSelect").addEventListener("change", () => {
+  showSelectedCampaign();
+  refreshFeedbackForSelection();
+});
 document.getElementById("metricSelect").addEventListener("change", renderChart);
 
 document.querySelectorAll("#scopeToggle button").forEach(btn => {
@@ -159,6 +180,7 @@ document.querySelectorAll("#scopeToggle button").forEach(btn => {
       state.scope === "campaign" ? "flex" : "none";
     if (state.scope === "account") loadAccountInsights();
     else showSelectedCampaign();
+    refreshFeedbackForSelection();
   });
 });
 
@@ -187,18 +209,107 @@ function buildContext() {
   return { scope: "account", account_name, metrics: toLabeled(state.accountMetrics) };
 }
 
-function setAIBody(text, loading) {
-  const b = document.getElementById("aiBody");
-  b.classList.toggle("loading", !!loading);
-  b.textContent = text;
+function escapeHtml(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function openPanel() { document.getElementById("aiPanel").classList.add("show"); }
-function closePanel() { document.getElementById("aiPanel").classList.remove("show"); }
+// estado do feedback abaixo das metricas (loading / erro / texto simples)
+function setFeedbackMessage(text, loading) {
+  const el = document.getElementById("aiFeedback");
+  el.classList.add("show");
+  el.innerHTML = `
+    <div class="ai-feedback-head">Feedback da IA</div>
+    <div class="ai-feedback-msg ${loading ? "loading" : ""}">${escapeHtml(text)}</div>`;
+}
+
+// monta os dois cards: Atencao (clicavel, revela a justificativa) e Recomendacao
+function renderFeedbackCards(data) {
+  const el = document.getElementById("aiFeedback");
+  el.classList.add("show");
+  if (!data.ok) {
+    setFeedbackMessage(data.text || "Nao consegui gerar o feedback agora.", false);
+    return;
+  }
+
+  // IA nao detectou problemas -> card verde unico
+  if (data.all_ok) {
+    el.innerHTML = `
+      <div class="ai-feedback-head">Feedback da IA</div>
+      <div class="fb-cards">
+        <div class="fb-card all-ok">
+          <div class="fb-card-head"><span class="fb-tag">Tudo certo</span></div>
+          <div class="fb-card-text">Nenhum ponto de atencao detectado. O desempenho esta saudavel.</div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  el.innerHTML = `
+    <div class="ai-feedback-head">Feedback da IA</div>
+    <div class="fb-cards">
+      <div class="fb-card awareness" id="fbAwareness" role="button" tabindex="0"
+           aria-expanded="false" title="Clique para ver por que e um ponto de atencao">
+        <div class="fb-card-head">
+          <span class="fb-tag">Atencao</span>
+          <span class="fb-hint">clique para ver o porque</span>
+        </div>
+        <div class="fb-card-text">${escapeHtml(data.awareness)}</div>
+        <div class="fb-justify">
+          <div class="fb-justify-label">Por que isso e um ponto de atencao</div>
+          <div class="fb-justify-text">${escapeHtml(data.justification)}</div>
+        </div>
+      </div>
+      <div class="fb-card recommendation">
+        <div class="fb-card-head"><span class="fb-tag">Recomendacao</span></div>
+        <div class="fb-card-text">${escapeHtml(data.recommendation)}</div>
+      </div>
+    </div>
+  `;
+
+  const aw = document.getElementById("fbAwareness");
+  const toggle = () => {
+    const open = aw.classList.toggle("open");
+    aw.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+  aw.addEventListener("click", toggle);
+  aw.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
+  });
+}
+
+// identifica a selecao atual (escopo + conta + campanha) pra cachear o feedback
+function feedbackKey() {
+  if (state.scope === "campaign") {
+    const c = state.campaigns[document.getElementById("campaignSelect").value] || {};
+    return "campaign:" + state.account + ":" + (c.campaign_id || c.campaign_name || "");
+  }
+  return "account:" + state.account;
+}
+
+function hideFeedback() {
+  const el = document.getElementById("aiFeedback");
+  el.classList.remove("show");
+  el.innerHTML = "";
+}
+
+// ao trocar de selecao: mostra o cache se existir, senao esconde o bloco
+function refreshFeedbackForSelection() {
+  const cached = feedbackCache[feedbackKey()];
+  if (cached) renderFeedbackCards(cached);
+  else hideFeedback();
+}
 
 async function askAI() {
-  openPanel();
-  setAIBody("Analisando os dados...", true);
+  const key = feedbackKey();
+  if (feedbackCache[key]) {           // ja analisado: reaproveita, sem chamar o Gemini
+    renderFeedbackCards(feedbackCache[key]);
+    document.getElementById("aiFeedback").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    return;
+  }
+  setFeedbackMessage("Analisando os dados...", true);
+  document.getElementById("aiFeedback").scrollIntoView({ behavior: "smooth", block: "nearest" });
   try {
     const res = await fetch("/api/feedback", {
       method: "POST",
@@ -206,14 +317,14 @@ async function askAI() {
       body: JSON.stringify(buildContext()),
     });
     const json = await res.json();
-    setAIBody(json.text, false);
+    if (json.ok) feedbackCache[key] = json;   // so cacheia quando deu certo
+    renderFeedbackCards(json);
   } catch (e) {
-    setAIBody("Erro ao falar com o servidor: " + e.message, false);
+    setFeedbackMessage("Erro ao falar com o servidor: " + e.message, false);
   }
 }
 
 document.getElementById("aiFab").addEventListener("click", askAI);
-document.getElementById("aiClose").addEventListener("click", closePanel);
 
 // start
 loadAccounts();

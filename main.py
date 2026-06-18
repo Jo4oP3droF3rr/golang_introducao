@@ -12,7 +12,7 @@ class GraphAPI:
         self.api_fields = ["account_name","ad_id","ad_name","adset_name","campaign_name","spend","impressions","reach","frequency","cpm","ctr","inline_link_clicks","cost_per_inline_link_click","actions","cost_per_action_type"]
         self.token = "&access_token=" + (fb_api or "")
         self.actions = "&action_breakdowns=action_type"
-        self.janela_tempo = "&date_preset=last_7d"
+        self.janela_tempo = "&date_preset=last_30d"
         self.onlyactive = "&filtering=[{'field':'campaign.effective_status','operator':'IN','value':['ACTIVE']}]"
     
     def get_adaccounts(self):
@@ -36,6 +36,25 @@ class GraphAPI:
         data = json.loads(data._content.decode('utf-8'))
         rows = data.get("data", [])
         return rows[0] if rows else {}
+
+    def get_account_budget(self, ad_acc):
+        # Orcamento NAO vem nos insights. Aqui somamos o orcamento das campanhas
+        # ATIVAS (CBO). Valores vem em centavos -> dividir por 100 pra virar reais.
+        # OBS: campanhas em ABO trazem daily_budget null (o orcamento esta no
+        # adset) e nao entram nesta soma. Pra cobrir ABO, buscar os adsets de
+        # cada campanha sem daily_budget (1 request por campanha).
+        url = self.baseurl + ad_acc
+        url += "/campaigns?fields=daily_budget,lifetime_budget,effective_status"
+        data = requests.get(url + self.token)
+        data = json.loads(data._content.decode("utf-8"))
+
+        daily = 0
+        lifetime = 0
+        for c in data.get("data", []):
+            if c.get("effective_status") == "ACTIVE":
+                daily += int(c.get("daily_budget") or 0)
+                lifetime += int(c.get("lifetime_budget") or 0)
+        return {"daily": daily / 100, "lifetime": lifetime / 100}  # centavos -> reais
 
     def get_campaigns(self, ad_acc, level = "campaign"):
         ads=[]
