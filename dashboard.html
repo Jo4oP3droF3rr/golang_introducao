@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <h1>Dashboard</h1>
+    <div class="nav-item active" data-page="campaigns">Campaigns</div>
+    <div class="nav-item" data-page="adsets">Ad Sets</div>
+  </aside>
+
+  <main class="content">
+    <!-- CAMPAIGNS -->
+    <section class="page active" id="campaigns">
+      <header class="topbar">
+        <div class="topbar-title">Campaigns</div>
+        <div class="topbar-controls">
+          <div class="field">
+            <label>Conta de anuncio</label>
+            <select id="accountSelect"></select>
+          </div>
+
+          <div class="field">
+            <label>Visao</label>
+            <div class="toggle" id="scopeToggle">
+              <button data-scope="account" class="active">Conta inteira</button>
+              <button data-scope="campaign">Campanha</button>
+            </div>
+          </div>
+
+          <div class="field" id="campaignField" style="display:none;">
+            <label>Campanha</label>
+            <select id="campaignSelect"></select>
+          </div>
+        </div>
+      </header>
+
+      <div class="page-body">
+        <div class="subtitle">Selecione a conta e veja os dados da conta inteira ou de uma campanha.</div>
+
+        <div class="banner" id="banner">Dados de exemplo (token do Facebook expirado). Renove o <code>fb_api_key</code> no .env pra ver dados reais.</div>
+
+        <div class="cards" id="cards"></div>
+
+        <div class="chart-wrap">
+          <div class="chart-head">
+            <span>Comparativo de campanhas</span>
+            <select id="metricSelect"></select>
+          </div>
+          <div class="chart-box"><canvas id="chart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AD SETS -->
+    <section class="page" id="adsets">
+      <header class="topbar">
+        <div class="topbar-title">Ad Sets</div>
+      </header>
+      <div class="page-body">
+        <div class="subtitle">Conteudo dos conjuntos de anuncios (a ligar depois, mesmo padrao das campanhas).</div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/dashboard.js"></script>
+</body>
+</html>
