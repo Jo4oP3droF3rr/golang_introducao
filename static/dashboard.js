@@ -11,7 +11,7 @@ const LABELS = {
 };
 const ORDER = ["spend","impressions","reach","frequency","cpm","ctr","inline_link_clicks","cost_per_inline_link_click"];
 
-let state = { account: null, scope: "account", campaigns: [], mock: false };
+let state = { account: null, scope: "account", campaigns: [], accountMetrics: {}, mock: false };
 let chart = null;
 
 // popula o seletor de metrica do grafico
@@ -123,6 +123,7 @@ async function loadAccountInsights() {
   const res = await fetch("/api/account?account=" + encodeURIComponent(state.account));
   const json = await res.json();
   setBanner(json.mock);
+  state.accountMetrics = json.data || {};
   renderCards(json.data);
 }
 
@@ -160,6 +161,59 @@ document.querySelectorAll("#scopeToggle button").forEach(btn => {
     else showSelectedCampaign();
   });
 });
+
+// ---- feedback com IA (Gemini) ----
+function toLabeled(m) {
+  const out = {};
+  ORDER.forEach(k => { if (m && k in m) out[LABELS[k]] = m[k]; });
+  return out;
+}
+
+function buildContext() {
+  const accSel = document.getElementById("accountSelect");
+  const account_name = accSel.options[accSel.selectedIndex]?.text || "";
+
+  if (state.scope === "campaign") {
+    const c = state.campaigns[document.getElementById("campaignSelect").value] || {};
+    return {
+      scope: "campaign",
+      account_name,
+      campaign_name: c.campaign_name || "",
+      objective: c.objective || "",
+      campaign_id: c.campaign_id || "",
+      metrics: toLabeled(c),
+    };
+  }
+  return { scope: "account", account_name, metrics: toLabeled(state.accountMetrics) };
+}
+
+function setAIBody(text, loading) {
+  const b = document.getElementById("aiBody");
+  b.classList.toggle("loading", !!loading);
+  b.textContent = text;
+}
+
+function openPanel() { document.getElementById("aiPanel").classList.add("show"); }
+function closePanel() { document.getElementById("aiPanel").classList.remove("show"); }
+
+async function askAI() {
+  openPanel();
+  setAIBody("Analisando os dados...", true);
+  try {
+    const res = await fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(buildContext()),
+    });
+    const json = await res.json();
+    setAIBody(json.text, false);
+  } catch (e) {
+    setAIBody("Erro ao falar com o servidor: " + e.message, false);
+  }
+}
+
+document.getElementById("aiFab").addEventListener("click", askAI);
+document.getElementById("aiClose").addEventListener("click", closePanel);
 
 // start
 loadAccounts();

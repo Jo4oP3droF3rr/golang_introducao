@@ -82,3 +82,36 @@ select:disabled { opacity: .4; }
 .chart-head span { font-size: 15px; font-weight: 600; color: #fff; }
 .chart-head select { min-width: 200px; padding: 8px 10px; }
 .chart-box { position: relative; height: 340px; }
+
+/* Botao flutuante de IA */
+.ai-fab {
+  position: fixed; bottom: 28px; right: 28px; z-index: 50;
+  width: 58px; height: 58px; border-radius: 50%;
+  background: linear-gradient(135deg, #3b82f6, #6366f1);
+  color: #fff; border: none; cursor: pointer;
+  font-size: 15px; font-weight: 700; letter-spacing: .02em;
+  box-shadow: 0 6px 20px rgba(59,130,246,.45);
+  transition: transform .15s, box-shadow .15s;
+  padding: 0; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+}
+.ai-fab-icon { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ai-fab:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 10px 26px rgba(59,130,246,.55); }
+
+.ai-panel {
+  position: fixed; bottom: 100px; right: 28px; z-index: 50;
+  width: 360px; max-width: calc(100vw - 56px);
+  background: #141414; border: 1px solid #2e2e2e; border-radius: 14px;
+  box-shadow: 0 16px 40px rgba(0,0,0,.6);
+  display: none; flex-direction: column; overflow: hidden;
+}
+.ai-panel.show { display: flex; }
+.ai-panel-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px; border-bottom: 1px solid #262626; background: #181818;
+}
+.ai-panel-head span { font-size: 14px; font-weight: 600; color: #fff; }
+.ai-panel-head button { background: none; border: none; color: #888; font-size: 20px; cursor: pointer; line-height: 1; }
+.ai-panel-head button:hover { color: #fff; }
+.ai-panel-body { padding: 16px; font-size: 14px; line-height: 1.55; color: #d4d4d4; max-height: 50vh; overflow-y: auto; white-space: pre-wrap; }
+.ai-panel-body.loading { color: #777; font-style: italic; }
